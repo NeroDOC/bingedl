@@ -188,6 +188,17 @@ eff_jobs()    { if [ "$JOBS" = auto ]; then echo 1; else echo "$JOBS"; fi; }
 
 # ---------------------------------------------------------------- ffmpeg ----
 
+# A static ffmpeg (like the one in the release archives) does not know where this system keeps its
+# CA certificates, so every https stream fails with "certificate verify failed". Point OpenSSL at the system bundle.
+ca_bundle() {
+  local f
+  [ -n "${SSL_CERT_FILE:-}" ] && return 0
+  for f in /etc/ssl/cert.pem /etc/ssl/certs/ca-certificates.crt /etc/pki/tls/certs/ca-bundle.crt /etc/ssl/ca-bundle.pem; do
+    if [ -r "$f" ]; then export SSL_CERT_FILE=$f; return 0; fi
+  done
+  return 0
+}
+
 # Sets FFMPEG_BIN. A copy next to the script wins, but only if it actually runs here
 # (e.g. an x86_64 build without Rosetta fails with "Bad CPU type"); then FFMPEG_NOTE says why it was skipped.
 find_ffmpeg() {
@@ -593,7 +604,9 @@ tidy_err() { sed -E "s/^\[[^]]*\] //; s#(https?://[^/ ]+)/[^ '\")]*#\1/...#g"; }
 classify_error() { # errlog rc -> sets reason, fatal
   local f=$1 last prev
   fatal=0
-  if grep -qiE 'Bad CPU type|Exec format error|cannot execute binary' "$f"; then
+  if grep -qiE 'certificate verify failed' "$f"; then
+    reason="TLS certificate of the server is not trusted (certificate verify failed)"; fatal=1
+  elif grep -qiE 'Bad CPU type|Exec format error|cannot execute binary' "$f"; then
     reason="ffmpeg cannot run on this machine (wrong CPU architecture?)"; fatal=1
   elif grep -qiE 'skd://|key file|decrypt' "$f"; then
     reason="cannot obtain decryption key (DRM?)"; fatal=1
@@ -865,6 +878,7 @@ run_queue() {
 start_run() {
   find_ffmpeg || die "ffmpeg not found${FFMPEG_NOTE:+ ($FFMPEG_NOTE)}. Install it (brew install ffmpeg), put the binary next to this script, or set its path in --settings."
   command -v curl >/dev/null 2>&1 || die "curl not found"
+  ca_bundle
   run_queue
 }
 
