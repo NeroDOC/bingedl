@@ -131,6 +131,18 @@ eq "retry movie"  "# bingedl: links that failed in the last run|uM" "$(paste -sd
 eq "retry removed" "no" "$([ -e "$FAILED_FILE" ] && echo yes || echo no)"
 rm -rf "$T"
 
+# --- commit message check
+T=$(mktemp -d)
+git -C "$T" init -q . && git -C "$T" config user.email t@example.com && git -C "$T" config user.name t
+git -C "$T" commit -q --allow-empty -m "chore: base"; BASE=$(git -C "$T" rev-parse HEAD)
+git -C "$T" commit -q --allow-empty -m "feat(menu)!: add a thing"
+git -C "$T" commit -q --allow-empty -m "fix: and a fix"
+eq "commits ok"  "0" "$(cd "$T" && "$OLDPWD/scripts/check-commits.sh" "$BASE" HEAD 2>/dev/null; echo $?)"
+git -C "$T" commit -q --allow-empty -m "wip stuff"
+eq "commits bad" "1" "$(cd "$T" && "$OLDPWD/scripts/check-commits.sh" "$BASE" HEAD 2>/dev/null; echo $?)"
+eq "commits msg" "1" "$(cd "$T" && "$OLDPWD/scripts/check-commits.sh" "$BASE" HEAD 2>&1 | grep -c 'wip stuff')"
+rm -rf "$T"
+
 # --- main menu status panel
 MOVIES_DIR=/home/test/M; SERIES_DIR=/other/S; MAX_HEIGHT=720; AUDIO=uk; FFV=9.9
 eq "panel movies"  "1" "$(status_panel | grep -c 'Movies .* ~/M$')"
