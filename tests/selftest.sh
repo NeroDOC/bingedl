@@ -168,6 +168,18 @@ printf 'something odd happened\n' >"$T/e"; classify_error "$T/e" 1
 eq "cause plain"    "something odd happened" "$reason"
 rm -rf "$T"
 
+# --- CA bundle for a static ffmpeg, TLS error
+SAVED_CERT=${SSL_CERT_FILE:-}
+SSL_CERT_FILE=/custom/ca.pem; ca_bundle
+eq "ca bundle kept"  "/custom/ca.pem" "$SSL_CERT_FILE"
+unset SSL_CERT_FILE; ca_bundle
+eq "ca bundle found" "yes" "$([ -z "${SSL_CERT_FILE:-}" ] || [ -r "$SSL_CERT_FILE" ] && echo yes || echo no)"
+if [ -n "$SAVED_CERT" ]; then SSL_CERT_FILE=$SAVED_CERT; else unset SSL_CERT_FILE; fi
+T=$(mktemp -d); printf 'error:0A000086:SSL routines::certificate verify failed\nError opening input files: Input/output error\n' >"$T/e"
+classify_error "$T/e" 183
+eq "tls fatal"       "1|TLS certificate of the server is not trusted (certificate verify failed)" "$fatal|$reason"
+rm -rf "$T"
+
 # --- main menu status panel
 MOVIES_DIR=/home/test/M; SERIES_DIR=/other/S; MAX_HEIGHT=720; AUDIO=uk; FFV=9.9
 eq "panel movies"  "1" "$(status_panel | grep -c 'Movies .* ~/M$')"
