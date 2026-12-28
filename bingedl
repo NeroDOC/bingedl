@@ -471,7 +471,7 @@ prepare() {
 
 build_cmd() { # part
   local i
-  CMD=("$FFMPEG_BIN" -nostdin -hide_banner -loglevel error -progress pipe:1 -nostats
+  CMD=("$FFMPEG_BIN" -nostdin -hide_banner -loglevel "${LOGLEVEL:-error}" -progress pipe:1 -nostats
        -reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 10 -i "$P_VIDEO")
   for ((i = 0; i < ${#P_AURLS[@]}; i++)); do
     CMD+=(-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 10 -i "${P_AURLS[$i]}")
@@ -587,8 +587,11 @@ duration_ok() { # got expected
     exit (d <= tol) ? 0 : 1 }'
 }
 
+# ffmpeg log line -> readable: drop the "[hls @ 0x..]" prefix, shorten URLs (they carry tokens).
+tidy_err() { sed -E "s/^\[[^]]*\] //; s#(https?://[^/ ]+)/[^ '\")]*#\1/...#g"; }
+
 classify_error() { # errlog rc -> sets reason, fatal
-  local f=$1 last
+  local f=$1 last prev
   fatal=0
   if grep -qiE 'Bad CPU type|Exec format error|cannot execute binary' "$f"; then
     reason="ffmpeg cannot run on this machine (wrong CPU architecture?)"; fatal=1
@@ -601,9 +604,16 @@ classify_error() { # errlog rc -> sets reason, fatal
   elif grep -qi 'No space left' "$f"; then
     reason="no space left on device"; fatal=1
   else
-    last=$(grep -v '^[[:space:]]*$' "$f" | tail -1)
+    last=$(tidy_err <"$f" | grep -v '^[[:space:]]*$' | grep -v '^Exiting with exit code' | tail -1)
+    case $last in
+      "Error opening input"*|"Error initializing"*|"Conversion failed"*)
+        # that line only says it failed: show the last line that says why, keeping ffmpeg's own wording after it
+        prev=$(tidy_err <"$f" | grep -vE '^(Error opening input|Error initializing|Conversion failed|Exiting with exit code)|Statistics' \
+               | grep -iE 'error|fail|refused|reset|timed out|unable|invalid|denied|unreachable|end of file|connection' | tail -1)
+        if [ -n "$prev" ]; then last="$prev (${last##*: })"; fi;;
+    esac
     reason=${last:-ffmpeg failed (exit $2)}
-    reason=${reason:0:160}
+    reason=${reason:0:220}
   fi
 }
 
@@ -646,9 +656,10 @@ download_item() { # out label season ep url
   echo "$part" >>"$WORK/parts"
   errlog=$(mktemp "$WORK/err.XXXXXX")
   max=$(( $(eff_retries) + 1 ))
-  build_cmd "$part"
+  LOGLEVEL=error
   start=$SECONDS
   while :; do
+    build_cmd "$part"
     rm -f "$part"
     : >"$errlog"
     reason=""; fatal=0
@@ -673,6 +684,7 @@ download_item() { # out label season ep url
       return 1
     fi
     attempt=$((attempt + 1))
+    LOGLEVEL=verbose   # shows e.g. "HTTP error 403 Forbidden", which "error" hides
     warn "$label: $reason - retry $((attempt - 1))/$((max - 1))"
     sleep $((attempt * 3))
   done

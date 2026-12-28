@@ -155,6 +155,19 @@ printf 'bingedl: line 555: /x/ffmpeg: Bad CPU type in executable\n' >"$T/err"; c
 eq "exec error fatal"      "1|ffmpeg cannot run on this machine (wrong CPU architecture?)" "$fatal|$reason"
 rm -rf "$T"; FFMPEG_BIN=""; FFMPEG_NOTE=""
 
+# --- error cause shown to the user
+T=$(mktemp -d)
+printf "[in#0 @ 0x1] Error when loading first segment 'https://h.example/t/SECRET/x.ts?k=1'\n[in#0 @ 0x2] Error opening input: Invalid data found when processing input\nError opening input files: Invalid data found when processing input\n" >"$T/e"
+classify_error "$T/e" 183
+eq "cause segment"  "Error when loading first segment 'https://h.example/...' (Invalid data found when processing input)" "$reason"
+eq "cause no token" "0" "$(printf '%s' "$reason" | grep -c SECRET)"
+printf '[http @ 0x1] HTTP error 403 Forbidden\nError opening input files: Invalid data found when processing input\n' >"$T/e"
+classify_error "$T/e" 183
+eq "cause 403"      "1|HTTP 401/403 - access denied or token expired" "$fatal|$reason"
+printf 'something odd happened\n' >"$T/e"; classify_error "$T/e" 1
+eq "cause plain"    "something odd happened" "$reason"
+rm -rf "$T"
+
 # --- main menu status panel
 MOVIES_DIR=/home/test/M; SERIES_DIR=/other/S; MAX_HEIGHT=720; AUDIO=uk; FFV=9.9
 eq "panel movies"  "1" "$(status_panel | grep -c 'Movies .* ~/M$')"
