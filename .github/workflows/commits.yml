@@ -1,0 +1,19 @@
+name: Commits
+
+# PRs are rebase-merged: every commit lands on main as it is, so each one must follow
+# Conventional Commits 1.0.0 (git-cliff builds the changelog and the version from them).
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  commits:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: scripts/check-commits.sh "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"
