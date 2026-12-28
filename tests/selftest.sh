@@ -142,6 +142,18 @@ git -C "$T" commit -q --allow-empty -m "wip stuff"
 eq "commits bad" "1" "$(cd "$T" && "$OLDPWD/scripts/check-commits.sh" "$BASE" HEAD 2>/dev/null; echo $?)"
 eq "commits msg" "1" "$(cd "$T" && "$OLDPWD/scripts/check-commits.sh" "$BASE" HEAD 2>&1 | grep -c 'wip stuff')"
 rm -rf "$T"
+# --- ffmpeg lookup and exec errors
+T=$(mktemp -d); mkdir "$T/bin"; SCRIPT_DIR="$T/bin"; FFMPEG=auto
+printf '#!/nonexistent/interpreter\n' >"$T/bin/ffmpeg"; chmod +x "$T/bin/ffmpeg"
+FFMPEG_BIN=""; find_ffmpeg >/dev/null 2>&1
+eq "ffmpeg broken skipped" "no" "$([ "$FFMPEG_BIN" = "$T/bin/ffmpeg" ] && echo yes || echo no)"
+eq "ffmpeg broken note"    "yes" "$([ -n "$FFMPEG_NOTE" ] && echo yes || echo no)"
+printf '#!/bin/sh\nexit 0\n' >"$T/bin/ffmpeg"
+FFMPEG_BIN=""; find_ffmpeg
+eq "ffmpeg working used"   "$T/bin/ffmpeg" "$FFMPEG_BIN"
+printf 'bingedl: line 555: /x/ffmpeg: Bad CPU type in executable\n' >"$T/err"; classify_error "$T/err" 126
+eq "exec error fatal"      "1|ffmpeg cannot run on this machine (wrong CPU architecture?)" "$fatal|$reason"
+rm -rf "$T"; FFMPEG_BIN=""; FFMPEG_NOTE=""
 
 # --- main menu status panel
 MOVIES_DIR=/home/test/M; SERIES_DIR=/other/S; MAX_HEIGHT=720; AUDIO=uk; FFV=9.9
