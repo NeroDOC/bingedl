@@ -7,6 +7,7 @@
 # reported, never downloaded.
 
 VERSION="1.0.0"
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)
 AUTHOR="Dmytro Pavlovskyi"
 REPO_URL="https://github.com/NeroDOC/bingedl"
 LINKEDIN_URL="https://www.linkedin.com/in/nerodoc/"   # About hides the row when empty
@@ -187,12 +188,18 @@ eff_jobs()    { if [ "$JOBS" = auto ]; then echo 1; else echo "$JOBS"; fi; }
 
 # ---------------------------------------------------------------- ffmpeg ----
 
+# Sets FFMPEG_BIN. A copy next to the script wins, but only if it actually runs here
+# (e.g. an x86_64 build without Rosetta fails with "Bad CPU type"); then FFMPEG_NOTE says why it was skipped.
 find_ffmpeg() {
-  local d c
+  local c
+  FFMPEG_NOTE=""
   [ -n "${FFMPEG_BIN:-}" ] && return 0
   if [ "$FFMPEG" != auto ] && [ -x "$FFMPEG" ]; then FFMPEG_BIN=$FFMPEG; return 0; fi
-  d=$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)
-  if [ -n "$d" ] && [ -x "$d/ffmpeg" ]; then FFMPEG_BIN="$d/ffmpeg"; return 0; fi
+  c="$SCRIPT_DIR/ffmpeg"
+  if [ -x "$c" ]; then
+    if "$c" -version >/dev/null 2>&1; then FFMPEG_BIN=$c; return 0; fi
+    FFMPEG_NOTE="$c cannot run on this machine (wrong CPU architecture?): replace or delete it"
+  fi
   c=$(command -v ffmpeg) && { FFMPEG_BIN=$c; return 0; }
   return 1
 }
@@ -583,7 +590,9 @@ duration_ok() { # got expected
 classify_error() { # errlog rc -> sets reason, fatal
   local f=$1 last
   fatal=0
-  if grep -qiE 'skd://|key file|decrypt' "$f"; then
+  if grep -qiE 'Bad CPU type|Exec format error|cannot execute binary' "$f"; then
+    reason="ffmpeg cannot run on this machine (wrong CPU architecture?)"; fatal=1
+  elif grep -qiE 'skd://|key file|decrypt' "$f"; then
     reason="cannot obtain decryption key (DRM?)"; fatal=1
   elif grep -qiE 'Server returned 40[13]|HTTP error 40[13]|403 Forbidden|401 Unauthorized' "$f"; then
     reason="HTTP 401/403 - access denied or token expired"; fatal=1
@@ -842,7 +851,7 @@ run_queue() {
 }
 
 start_run() {
-  find_ffmpeg || die "ffmpeg not found. Install it (brew install ffmpeg), put the binary next to this script, or set its path in --settings."
+  find_ffmpeg || die "ffmpeg not found${FFMPEG_NOTE:+ ($FFMPEG_NOTE)}. Install it (brew install ffmpeg), put the binary next to this script, or set its path in --settings."
   command -v curl >/dev/null 2>&1 || die "curl not found"
   run_queue
 }
@@ -885,13 +894,16 @@ short() { case $1 in "$HOME") printf '~';; "$HOME"/*) printf '~%s' "${1#"$HOME"}
 
 # Folders, quality/audio and ffmpeg status shown under the main menu.
 status_panel() {
-  [ -n "${FFV:-}" ] || FFV=$(if find_ffmpeg; then "$FFMPEG_BIN" -hide_banner -version 2>/dev/null | head -1 | awk '{print $3}'; else echo missing; fi)
+  if [ -z "${FFV:-}" ]; then
+    if find_ffmpeg; then FFV=$("$FFMPEG_BIN" -hide_banner -version 2>/dev/null | head -1 | awk '{print $3}'); else FFV=missing; fi
+  fi
   echo
   arow Movies "$(short "$MOVIES_DIR")"
   arow Series "$(short "$SERIES_DIR")"
   arow Quality "$MAX_HEIGHT, audio: $AUDIO"
   if [ "$FFV" = missing ]; then
-    arow ffmpeg "${C_RED}✗ not found${C_OFF} - install it or set its path in Settings"
+    if [ -n "${FFMPEG_NOTE:-}" ]; then arow ffmpeg "${C_RED}✗${C_OFF} $FFMPEG_NOTE"
+    else arow ffmpeg "${C_RED}✗ not found${C_OFF} - install it or set its path in Settings"; fi
   else
     arow ffmpeg "${C_GRN}✓${C_OFF} $FFV"
   fi
