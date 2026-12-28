@@ -2,7 +2,7 @@
 
 **Download whole seasons from HLS streams. Named, numbered, organized.**
 
-<p align="center"><img src="docs/demo.gif" alt="bingedl demo" width="720"></p>
+<p align="center"><img src="docs/demo.gif" alt="Terminal demo: pick Download a series, paste two links, review the plan, watch the progress bar, then see the downloaded files and the settings screen" width="720"></p>
 
 ```console
 $ bingedl -s -n "My Show" -S 2 -f season2.txt
