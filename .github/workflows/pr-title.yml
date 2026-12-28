@@ -1,7 +1,7 @@
 name: PR title
 
-# PRs are squash-merged, so the title becomes the commit message and must follow
-# Conventional Commits 1.0.0 (it also drives the version bump and the changelog).
+# The PR title is shown in the GitHub UI and the changelog tooling; keep it in the same
+# Conventional Commits 1.0.0 format as the commits (the Commits workflow checks those).
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
