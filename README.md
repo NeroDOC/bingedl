@@ -1,5 +1,7 @@
 # bingedl
 
+[![CI](https://github.com/NeroDOC/bingedl/actions/workflows/ci.yml/badge.svg)](https://github.com/NeroDOC/bingedl/actions/workflows/ci.yml)
+
 **Download whole seasons from HLS streams. Named, numbered, organized.**
 
 <p align="center"><img src="docs/demo.gif" alt="Terminal demo: pick Download a series, paste two links, review the plan, watch the progress bar, then see the downloaded files and the settings screen" width="720"></p>
@@ -32,7 +34,8 @@ links in, a correctly named season out*.
 - **Retries** on network errors; no pointless retries on 403/404.
 - **Picks up where you left off:** the menu remembers your last series and the next episode; links that failed are saved to `~/.config/bingedl/last-failed.txt`, ready to re-run with `-f`.
 - **Progress bar (one combined status line with `-j`), parallel downloads, desktop notifications** (per file / season / everything).
-- **Interactive menu and full CLI**, settings saved to `~/.config/bingedl/config`.
+- **Interactive menu and full CLI**: single-key menus with a status panel (folders, quality, ffmpeg), an About screen with
+  diagnostics for bug reports, settings saved to `~/.config/bingedl/config`.
 - Streams are copied, never re-encoded: fast and lossless.
 
 ## Install
@@ -122,6 +125,19 @@ https://example.com/s2e5/master.m3u8
 | `NOTIFY_FILE`, `NOTIFY_SEASON`, `NOTIFY_DONE` | `on` / `off` | `on` |
 | `FFMPEG` | `auto` / path | `auto` |
 
+## Files and environment
+
+| What | Where / how |
+|---|---|
+| Settings | `~/.config/bingedl/config` (`$XDG_CONFIG_HOME/bingedl/` if set) |
+| Last series and next episode | `~/.config/bingedl/state` |
+| Links that failed in the last run | `~/.config/bingedl/last-failed.txt`, re-run with `-f` |
+| `NO_COLOR=1` | no color (also off when the output is not a terminal) |
+| `NO_CLEAR=1` | the menus do not clear the screen |
+| `SSL_CERT_FILE` | CA bundle for https; set automatically from the system when empty |
+
+See [ACCESSIBILITY.md](ACCESSIBILITY.md) for screen-reader and plain-output options.
+
 ## What it does not do
 
 - **DRM.** Streams protected by FairPlay, Widevine or PlayReady are detected and reported;
@@ -143,6 +159,17 @@ connected to any streaming service or brand, including any whose name resembles 
 
 **Where is the config?** `~/.config/bingedl/config` (plain `KEY="value"` lines).
 
+**`Error opening input ... Input/output error` or `certificate verify failed`.** Update to v1.0.1 or newer:
+bingedl now points a bundled ffmpeg at the system certificates and prints the real cause (HTTP status,
+failing segment) instead of the generic message.
+
+**`Bad CPU type in executable`.** The `ffmpeg` next to the script was built for another CPU (for example an
+x86_64 build on Apple Silicon without Rosetta). v1.0.1 skips it and uses the one in `PATH`; replace it with a
+matching build (`scripts/fetch-ffmpeg.sh DIR`) or delete it.
+
+**Something else is wrong.** Run `bingedl --about` and paste its output into a
+[bug report](https://github.com/NeroDOC/bingedl/issues/new/choose), with tokens removed from any links.
+
 **Can I use it in scripts?** Yes: exit code is non-zero if any episode failed;
 `--no-progress` gives plain output.
 
@@ -162,7 +189,8 @@ tests/e2e.sh        # needs ffmpeg, ffprobe, python3; scripts/fetch-ffmpeg.sh DI
 shellcheck -x bingedl tests/*.sh scripts/*.sh
 ```
 
-Issues and PRs are welcome.
+Commits must follow Conventional Commits (CI checks every one); see [CONTRIBUTING.md](CONTRIBUTING.md) for the
+workflow, rebase merges and how releases are made. Issues and PRs are welcome.
 
 ## License
 
