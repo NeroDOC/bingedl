@@ -23,3 +23,13 @@ shellcheck -x bingedl tests/*.sh scripts/*.sh
   `security` -> Security; `docs`/`test`/`ci`/`build`/`chore`/`style` stay out of the changelog.
   `!` or a `BREAKING CHANGE:` footer bumps the major version.
   Each commit gives one changelog line, so a PR with several `feat`/`fix` commits produces several entries.
+
+## Releasing (maintainers)
+
+- Merge feature and fix PRs by rebase. After each push to `main` the Release workflow keeps one release PR
+  (`chore(release): vX.Y.Z`, branch `release/next`) up to date with the new `CHANGELOG.md` and `VERSION`.
+- That PR is created with the workflow token, so its required checks do not run: review its diff
+  (only `CHANGELOG.md` and `bingedl`) and merge it with admin rights, e.g. `gh pr merge --rebase --admin`.
+  The merge tags the release, publishes it and builds the archives with ffmpeg.
+- If a macOS archive job is cancelled (no runner available), re-run it: `gh workflow run release.yml -f tag=vX.Y.Z`
+  publishes an existing tag again and `--clobber` replaces files with the same name.
