@@ -117,7 +117,13 @@ jobs:
           OUTPUT: NOTES.md
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ steps.t.outputs.tag }}" --title "${{ steps.t.outputs.tag }}" --notes-file NOTES.md
+          TAG: ${{ steps.t.outputs.tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists: keeping it, only the archives are rebuilt"
+          else
+            gh release create "$TAG" --title "$TAG" --notes-file NOTES.md
+          fi
 
   assets:
     needs: tag
