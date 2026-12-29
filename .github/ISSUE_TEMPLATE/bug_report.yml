@@ -19,11 +19,12 @@ body:
     attributes:
       label: Output
       render: text
-  - type: input
+  - type: textarea
     id: env
     attributes:
-      label: bingedl version, OS, ffmpeg version
-      placeholder: "1.0.0, macOS 15 arm64, ffmpeg 9.1"
+      label: Output of `bingedl --about`
+      description: Version, OS, bash and ffmpeg, for the report. Remove tokens from any links.
+      render: text
     validations: {required: true}
   - type: markdown
     attributes:
